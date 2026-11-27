@@ -15,6 +15,7 @@ jobs:
   build:
     runs-on: ${{ vars.RUNS_ON || 'ubuntu-latest' }}
 
+    if: ${{ env.PUSH_NUGET == 'Y' && github.ref == 'refs/heads/master' }}
     permissions:
       id-token: write
       contents: read
