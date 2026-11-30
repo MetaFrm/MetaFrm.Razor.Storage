@@ -1,3 +1,53 @@
+# PUSH_NUGET : Y/N 수동으로 모듈을 Nuget 업로드 제어 하려면 PUSH_NUGET
+# UPLOAD_MODULE : Y/N 수동으로 모듈을 업로드 제어 하려면 UPLOAD_MODULE
+
+# Module
+#   NAMESPACE
+
+# Module runs-on 윈도우 os (MetaFrm.RemoteDesktop.Control)
+#   NAMESPACE
+#   RUNS_ON : windows-latest
+
+# Module runs-on 윈도우 os (MetaFrm.Maui.Essentials)
+#   NAMESPACE
+#   RUNS_ON : windows-latest
+#   UPLOAD_MODULE : N 수동으로 모듈을 업로드 제어 하려면 UPLOAD_MODULE(MetaFrm.Maui.Essentials는 업로드를 수동으로 함)
+
+# IIS 배포
+#   DEPLOY_NAME
+#   DEPLOY_PATH
+#   DEPLOY_RUNNER_LABEL
+#   NAMESPACE
+#   PUSH_NUGET : N
+#   SITE_APPPOOL
+#   UPLOAD_MODULE : N
+
+# IIS Zip 배포 (UploadModule, Uploader)
+#   DEPLOY_RUNNER_LABEL
+#   DEPLOY_ZIP : Y
+#   NAMESPACE
+#   PUSH_NUGET : N
+#   UPLOAD_MODULE : N
+
+# MAIU App
+#   PUSH_NUGET : N
+#   RUNS_ON : windows-latest
+#   MAUI_ANDROID : Y
+#   MAUI_WINDOWS : Y
+#   UPLOAD_MODULE : N
+
+# ClickOnce
+#   ASSEMBLY_NAME
+#   DEPLOY_NAME
+#   DEPLOY_PATH
+#   DEPLOY_RUNNER_LABEL
+#   MSBUILD_PATH : C:\"Program Files (x86)"\"Microsoft Visual Studio"\18\BuildTools\MSBuild\Current\Bin\msbuild
+#   PUBLISH_PATH : C:\actions-runner\_work
+#   PUSH_NUGET : N
+#   RUNS_ON : windows-latest
+#   SITE_APPPOOL
+#   UPLOAD_MODULE : N
+
 name: build
 
 on:
@@ -95,7 +145,7 @@ jobs:
 
     - name: Build Release, Test
       shell: pwsh
-      if: ${{ vars.MAUI_ANDROID == '' || vars.MAUI_WINDOWS == '' }}
+      if: ${{ vars.MAUI_ANDROID == '' && vars.MAUI_WINDOWS == '' }}
       run: |
         dotnet build "net${{env.NET_VERSION}}" -c Release --no-restore -v minimal
         if ($LASTEXITCODE -ne 0) {
@@ -249,8 +299,9 @@ jobs:
           "COMPLETED_MESSAGE=[Self-hosted] Test Release Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
+        
 
-    - name: Backup, Publish, IIS stop, Sleep for 1 seconds, Deploy to IIS, IIS start
+    - name: Backup
       if: vars.DEPLOY_ZIP == ''
       run: |
         xcopy /s "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\*" "${{vars.DEPLOY_PATH}}\${{steps.current-time.outputs.formattedTime}}_${{vars.DEPLOY_NAME}}\*"
@@ -258,36 +309,97 @@ jobs:
           "COMPLETED_MESSAGE=[Self-hosted] Backup Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
+    - name: Publish
+      if: vars.DEPLOY_ZIP == '' && vars.MSBUILD_PATH == '' && vars.PUBLISH_PATH == ''
+      run: |
         dotnet publish "net${{env.NET_VERSION}}" -c Release
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=[Self-hosted] Publish Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
-        C:\Windows\system32\inetsrv\appcmd stop site "${{vars.SITE_APPPOOL}}"
+    - name: Publish ClickOnce
+      if: vars.DEPLOY_ZIP == '' && vars.MSBUILD_PATH != '' && vars.PUBLISH_PATH != ''
+      run: |
+        if (Test-Path ${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}_publish) {RD ${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}_publish -Recurse}
+        ${{vars.MSBUILD_PATH}} net${{env.NET_VERSION}} /target:publish /p:PublishProfile=Properties\PublishProfiles\ClickOnceProfile.pubxml /p:PublishDir="${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}_publish\"
         if ($LASTEXITCODE -ne 0) {
-          "COMPLETED_MESSAGE=[Self-hosted] IIS site stop Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "COMPLETED_MESSAGE=[Self-hosted] Publish Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
-        C:\Windows\system32\inetsrv\appcmd stop apppool "${{vars.SITE_APPPOOL}}"
+        if (Test-Path ${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}Arm_publish) {RD ${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}Arm_publish -Recurse}
+        ${{vars.MSBUILD_PATH}} net${{env.NET_VERSION}} /target:publish /p:PublishProfile=Properties\PublishProfiles\ClickOnceProfileArm.pubxml /p:PublishDir="${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}Arm_publish\"
         if ($LASTEXITCODE -ne 0) {
-          "COMPLETED_MESSAGE=[Self-hosted] IIS apppool stop Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "COMPLETED_MESSAGE=[Self-hosted] Publish Arm Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
+        }
+    - name: IIS stop, Sleep for 1 seconds
+      if: vars.DEPLOY_ZIP == ''
+      run: |
+        $siteState = & C:\Windows\system32\inetsrv\appcmd list site /name:"${{vars.SITE_APPPOOL}}" /text:state
+        if ($siteState -eq 'Started') {
+          C:\Windows\system32\inetsrv\appcmd stop site "${{vars.SITE_APPPOOL}}"
+          if ($LASTEXITCODE -ne 0) {
+            "COMPLETED_MESSAGE=[Self-hosted] IIS site stop Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            exit 1
+          }
+        }
+        $appPoolState = & C:\Windows\system32\inetsrv\appcmd list apppool /name:"${{vars.SITE_APPPOOL}}" /text:state
+        if ($appPoolState -eq 'Started') {
+          C:\Windows\system32\inetsrv\appcmd stop apppool "${{vars.SITE_APPPOOL}}"
+          if ($LASTEXITCODE -ne 0) {
+            "COMPLETED_MESSAGE=[Self-hosted] IIS apppool stop Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            exit 1
+          }
         }
         Start-Sleep -Seconds 1
+    - name: Deploy to IIS
+      if: vars.DEPLOY_ZIP == '' && vars.MSBUILD_PATH == '' && vars.PUBLISH_PATH == ''
+      run: |
         xcopy /s /y "net${{env.NET_VERSION}}\bin\Release\net${{env.NET_VERSION}}.0\publish\*" "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}"
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=[Self-hosted] Deploy to IIS Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
-        C:\Windows\system32\inetsrv\appcmd start apppool "${{vars.SITE_APPPOOL}}"
+    - name: Deploy to IIS ClickOnce
+      if: vars.DEPLOY_ZIP == '' && vars.MSBUILD_PATH != '' && vars.PUBLISH_PATH != ''
+      run: |
+        if (Test-Path "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\Application Files") {RD "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\Application Files" -Recurse}
+        mkdir "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\Application Files"
+        xcopy /s /y "${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}_publish\Application Files\*" "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\Application Files"
+        xcopy /s /y "${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}_publish\${{vars.ASSEMBLY_NAME}}.application" "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}"
+        # if (Test-Path ${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}_publish) {RD ${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}_publish -Recurse}
         if ($LASTEXITCODE -ne 0) {
-          "COMPLETED_MESSAGE=[Self-hosted] IIS apppool start Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "COMPLETED_MESSAGE=[Self-hosted] Deploy to IIS Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
-        C:\Windows\system32\inetsrv\appcmd start site "${{vars.SITE_APPPOOL}}"
+
+        if (Test-Path "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\arm\Application Files") {RD "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\arm\Application Files" -Recurse}
+        mkdir "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\arm\Application Files"
+        xcopy /s /y "${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}Arm_publish\Application Files\*" "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\Arm\Application Files"
+        xcopy /s /y "${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}Arm_publish\${{vars.ASSEMBLY_NAME}}.application" "${{vars.DEPLOY_PATH}}\${{vars.DEPLOY_NAME}}\arm"
+        # if (Test-Path ${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}Arm_publish) {RD ${{vars.PUBLISH_PATH}}\${{vars.NAMESPACE}}_net${{env.NET_VERSION}}Arm_publish -Recurse}
         if ($LASTEXITCODE -ne 0) {
-          "COMPLETED_MESSAGE=[Self-hosted] IIS site start Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "COMPLETED_MESSAGE=[Self-hosted] Deploy Arm to IIS Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
+        }
+    - name: IIS start
+      if: vars.DEPLOY_ZIP == ''
+      run: |
+        $appPoolState = & C:\Windows\system32\inetsrv\appcmd list apppool /name:"${{vars.SITE_APPPOOL}}" /text:state
+        if ($appPoolState -eq 'Stopped') {
+          C:\Windows\system32\inetsrv\appcmd start apppool "${{vars.SITE_APPPOOL}}"
+          if ($LASTEXITCODE -ne 0) {
+            "COMPLETED_MESSAGE=[Self-hosted] IIS apppool start Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            exit 1
+          }
+        }
+        $siteState = & C:\Windows\system32\inetsrv\appcmd list site /name:"${{vars.SITE_APPPOOL}}" /text:state
+        if ($siteState -eq 'Stopped') {
+          C:\Windows\system32\inetsrv\appcmd start site "${{vars.SITE_APPPOOL}}"
+          if ($LASTEXITCODE -ne 0) {
+            "COMPLETED_MESSAGE=[Self-hosted] IIS site start Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            exit 1
+          }
         }
 
 
