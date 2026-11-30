@@ -8,8 +8,8 @@ on:
 env:
   COMPLETED_MESSAGE: "CI/CD Failed !!"
   METAFRM_UPLOADMODULE: "temp/MetaFrameworkManagementSystemUploadModule" # + "${{env.NET_VERSION}}.0.zip"
-  UPLOAD_MODULE: "Y"
-  PUSH_NUGET: "Y"
+  UPLOAD_MODULE: ${{ vars.UPLOAD_MODULE || 'Y' }}
+  PUSH_NUGET: ${{ vars.PUSH_NUGET || 'Y' }}
 
 jobs:
   build:
@@ -83,7 +83,7 @@ jobs:
         unzip -q "${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip" -d temp
 
 
-    - name: Restore dependencies, Build Release, Test
+    - name: Restore dependencies
       shell: pwsh
       run: |
         dotnet restore "net${{env.NET_VERSION}}"
@@ -91,6 +91,12 @@ jobs:
           "COMPLETED_MESSAGE=Restore dependencies Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
+
+
+    - name: Build Release, Test
+      shell: pwsh
+      if: ${{ vars.MAUI_ANDROID == '' || vars.MAUI_WINDOWS == '' }}
+      run: |
         dotnet build "net${{env.NET_VERSION}}" -c Release --no-restore -v minimal
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=Build Release Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
@@ -99,6 +105,34 @@ jobs:
         dotnet test "net${{env.NET_VERSION}}" -c Release --no-build --verbosity normal
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=Test Release Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          exit 1
+        }
+    - name: Build Release android, Test android
+      shell: pwsh
+      if: ${{ vars.MAUI_ANDROID == 'Y' }}
+      run: |
+        dotnet build "$env:PROJECT_PATH" -f net${{env.NET_VERSION}}.0-android -c Release --no-restore -v minimal
+        if ($LASTEXITCODE -ne 0) {
+          "COMPLETED_MESSAGE=Build Release Fail (net${{env.NET_VERSION}}.0-android) !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          exit 1
+        }
+        dotnet dotnet test "$env:PROJECT_PATH" -f net${{env.NET_VERSION}}.0-android -c Release --no-build --verbosity normal
+        if ($LASTEXITCODE -ne 0) {
+          "COMPLETED_MESSAGE=Test Release Fail (net${{env.NET_VERSION}}.0-android) !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          exit 1
+        }
+    - name: Build Release windows, Test windows
+      shell: pwsh
+      if: ${{ vars.MAUI_WINDOWS == 'Y' }}
+      run: |
+        dotnet build "$env:PROJECT_PATH" -f net${{env.NET_VERSION}}.0-windows10.0.19041.0 -c Release --no-restore -v minimal
+        if ($LASTEXITCODE -ne 0) {
+          "COMPLETED_MESSAGE=Build Release Fail (net${{env.NET_VERSION}}.0-windows10.0.19041.0) !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          exit 1
+        }
+        dotnet dotnet test "$env:PROJECT_PATH" -f net${{env.NET_VERSION}}.0-windows10.0.19041.0 -c Release --no-build --verbosity normal
+        if ($LASTEXITCODE -ne 0) {
+          "COMPLETED_MESSAGE=Test Release Fail (net${{env.NET_VERSION}}.0-windows10.0.19041.0) !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
 
@@ -195,7 +229,7 @@ jobs:
         mkdir -p temp
         powershell -Command "Invoke-WebRequest -Uri 'https://download.metafrm.net/github/MetaFrameworkManagementSystemUploadModule${{env.NET_VERSION}}.0.zip' -OutFile '${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip'"
         powershell -Command "Expand-Archive -Path '${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip' -DestinationPath 'temp' -Force"
-        "METAFRM_UPLOADMODULE_ZIP=${{env.DEPLOY_ZIP}}${{env.NET_VERSION}}.0.zip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        "METAFRM_UPLOADMODULE_ZIP=${{vars.DEPLOY_ZIP}}${{env.NET_VERSION}}.0.zip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         # METAFRM_UPLOADMODULE_ZIP 은 DEPLOY_ZIP에 값이 있을때만 필요합니다.
 
     - name: Restore dependencies, Build Release, Test Release
@@ -261,8 +295,26 @@ jobs:
       if: vars.DEPLOY_ZIP != ''
       run: |
         cd net10\bin\Release\net10.0
-        ..\..\..\..\temp\zip.exe -r ${{env.METAFRM_UPLOADMODULE_ZIP}} ./*
-        if ($LASTEXITCODE -ne 0) {
+        try {
+          $sourcePath = (Get-Location).Path
+          $zipPath = Join-Path $sourcePath '${{env.METAFRM_UPLOADMODULE_ZIP}}'
+          if (Test-Path $zipPath) {
+            Remove-Item $zipPath -Force
+          }
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $files = Get-ChildItem -Path $sourcePath -File -Recurse -Force | Where-Object { $_.FullName -ne $zipPath }
+          $archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+          try {
+            foreach ($file in $files) {
+              $entryName = $file.FullName.Substring($sourcePath.Length + 1).Replace('\', '/')
+              [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            }
+          } finally {
+            $archive.Dispose()
+          }
+        } catch {
+          Write-Error $_
           "COMPLETED_MESSAGE=[Self-hosted] Zip Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
