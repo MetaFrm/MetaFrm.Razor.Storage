@@ -103,7 +103,7 @@ jobs:
 
         
     - name: Change METAFRM_UPLOADMODULE
-      if: ${{ ${{secrets.DLL_ID}} != '' }}
+      if: ${{ secrets.DLL_ID != '' }}
       run: |
         "METAFRM_UPLOADMODULE=${{vars.DEPLOY_ZIP}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         "UPLOADMODULE_ACCESSKEY=${{secrets.METAFRM_UPLOADER_KEY}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
