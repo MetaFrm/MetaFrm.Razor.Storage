@@ -62,6 +62,7 @@ on:
   pull_request:
     branches: [ "master" ]
 env:
+  DLL_ID: ${{ secrets.DLL_ID }}
   COMPLETED_MESSAGE: "CI/CD Failed !!"
   METAFRM_UPLOADMODULE: "MetaFrameworkManagementSystemUploadModule" # + "${{env.NET_VERSION}}.0.zip"
   UPLOADMODULE_ACCESSKEY: ${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}
@@ -103,7 +104,7 @@ jobs:
 
         
     - name: Change METAFRM_UPLOADMODULE
-      if: ${{ secrets.DLL_ID != '' }}
+      if: ${{ env.DLL_ID != '' }}
       run: |
         "METAFRM_UPLOADMODULE=${{vars.DEPLOY_ZIP}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         "UPLOADMODULE_ACCESSKEY=${{secrets.METAFRM_UPLOADER_KEY}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
@@ -115,11 +116,11 @@ jobs:
         mkdir -p temp
         switch (${{env.NET_VERSION}}) {
           '10' {
-            "DLL_ID=${{ secrets.DLL_ID_10 || secrets.DLL_ID}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "DLL_ID=${{ secrets.DLL_ID_10 || env.DLL_ID}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             break
           }
           '11' {
-            "DLL_ID=${{ secrets.DLL_ID_11 || secrets.DLL_ID}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "DLL_ID=${{ secrets.DLL_ID_11 || env.DLL_ID}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             break
           }
           default {
