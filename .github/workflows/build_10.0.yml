@@ -30,10 +30,11 @@
 #   UPLOAD_MODULE : N
 
 # MAIU App
-#   PUSH_NUGET : N
-#   RUNS_ON : windows-latest
 #   MAUI_ANDROID : Y
 #   MAUI_WINDOWS : Y
+#   NAMESPACE
+#   PUSH_NUGET : N
+#   RUNS_ON : windows-latest
 #   UPLOAD_MODULE : N
 
 # ClickOnce
@@ -42,6 +43,7 @@
 #   DEPLOY_PATH
 #   DEPLOY_RUNNER_LABEL
 #   MSBUILD_PATH : C:\"Program Files (x86)"\"Microsoft Visual Studio"\18\BuildTools\MSBuild\Current\Bin\msbuild
+#   NAMESPACE
 #   PUBLISH_PATH : C:\actions-runner\_work
 #   PUSH_NUGET : N
 #   RUNS_ON : windows-latest
@@ -49,10 +51,11 @@
 #   UPLOAD_MODULE : N
 
 # 사용자 화면
-#   NAMESPACE
 #   DEPLOY_ZIP : MetaFrm.프로젝트.Uploader
 #                 (MetaFrmManagementUploader, MetaFrmBarcodeScannerUploader, MetaFrmAutoKingUploader
 #                 , MetaFrmMultiRemoteDesktopUploader, MetaFrmLoanUploader)
+#   NAMESPACE
+#   PUSH_NUGET : N
 
 name: build
 
@@ -104,6 +107,7 @@ jobs:
 
         
     - name: Change METAFRM_UPLOADMODULE
+      shell: pwsh
       if: ${{ env.DLL_ID != '' }}
       run: |
         "METAFRM_UPLOADMODULE=${{vars.DEPLOY_ZIP}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
