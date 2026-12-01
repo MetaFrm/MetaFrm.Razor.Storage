@@ -64,6 +64,7 @@ on:
 env:
   COMPLETED_MESSAGE: "CI/CD Failed !!"
   METAFRM_UPLOADMODULE: "MetaFrameworkManagementSystemUploadModule" # + "${{env.NET_VERSION}}.0.zip"
+  UPLOADMODULE_ACCESSKEY: ${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}
   UPLOAD_MODULE: ${{ vars.UPLOAD_MODULE || 'Y' }}
   PUSH_NUGET: ${{ vars.PUSH_NUGET || 'Y' }}
 
@@ -100,22 +101,29 @@ jobs:
       with:
         dotnet-version: "${{env.NET_VERSION}}.0.x"
 
+        
+    - name: Change METAFRM_UPLOADMODULE
+      if: ${{ ${{secrets.DLL_ID}} != '' }}
+      run: |
+        "METAFRM_UPLOADMODULE=${{vars.DEPLOY_ZIP}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        "UPLOADMODULE_ACCESSKEY=${{secrets.METAFRM_UPLOADER_KEY}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
 
     - name: mkdir temp, Change DLL_ID, Validate .NET version
       shell: pwsh
       run: |
         mkdir -p temp
-        switch ($env:NET_VERSION) {
+        switch (${{env.NET_VERSION}}) {
           '10' {
-            "DLL_ID=${{secrets.DLL_ID_10}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "DLL_ID=${{ secrets.DLL_ID_10 || secrets.DLL_ID}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             break
           }
           '11' {
-            "DLL_ID=${{secrets.DLL_ID_11}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "DLL_ID=${{ secrets.DLL_ID_11 || secrets.DLL_ID}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             break
           }
           default {
-            "COMPLETED_MESSAGE=Unsupported .NET version: $env.NET_VERSION" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "COMPLETED_MESSAGE=Unsupported .NET version: ${{env.NET_VERSION}}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             exit 1
           }
         }
@@ -126,8 +134,8 @@ jobs:
       if: runner.os == 'Windows'
       run: |
         "DLL_PATH=net${{env.NET_VERSION}}/bin/Release/net${{env.NET_VERSION}}.0${{ vars.DEPLOY_ZIP == '' && '-windows' || '' }}/${{vars.NAMESPACE}}.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-        powershell -Command "Invoke-WebRequest -Uri 'https://download.metafrm.net/github/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip' -OutFile 'temp/${{env.METAFRM_UPLOADMODULE}}{{env.NET_VERSION}}.0.zip'"
-        powershell -Command "Expand-Archive -Path 'temp/${{env.METAFRM_UPLOADMODULE}}{{env.NET_VERSION}}.0.zip' -DestinationPath 'temp' -Force"
+        powershell -Command "Invoke-WebRequest -Uri 'https://download.metafrm.net/github/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip' -OutFile 'temp/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip'"
+        powershell -Command "Expand-Archive -Path 'temp/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip' -DestinationPath 'temp' -Force"
         dotnet workload install maui --ignore-failed-sources
 
     - name: Change DLL_PATH, Download Upload Module, Unzip (Non-Windows)
@@ -167,12 +175,12 @@ jobs:
       shell: pwsh
       if: ${{ vars.MAUI_ANDROID == 'Y' }}
       run: |
-        dotnet build "$env:PROJECT_PATH" -f net${{env.NET_VERSION}}.0-android -c Release --no-restore -v minimal
+        dotnet build "${{env.PROJECT_PATH}}" -f net${{env.NET_VERSION}}.0-android -c Release --no-restore -v minimal
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=Build Release Fail (net${{env.NET_VERSION}}.0-android) !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
-        dotnet dotnet test "$env:PROJECT_PATH" -f net${{env.NET_VERSION}}.0-android -c Release --no-build --verbosity normal
+        dotnet dotnet test "${{env.PROJECT_PATH}}" -f net${{env.NET_VERSION}}.0-android -c Release --no-build --verbosity normal
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=Test Release Fail (net${{env.NET_VERSION}}.0-android) !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
@@ -181,12 +189,12 @@ jobs:
       shell: pwsh
       if: ${{ vars.MAUI_WINDOWS == 'Y' }}
       run: |
-        dotnet build "$env:PROJECT_PATH" -f net${{env.NET_VERSION}}.0-windows10.0.19041.0 -c Release --no-restore -v minimal
+        dotnet build "${{env.PROJECT_PATH}}" -f net${{env.NET_VERSION}}.0-windows10.0.19041.0 -c Release --no-restore -v minimal
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=Build Release Fail (net${{env.NET_VERSION}}.0-windows10.0.19041.0) !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
         }
-        dotnet dotnet test "$env:PROJECT_PATH" -f net${{env.NET_VERSION}}.0-windows10.0.19041.0 -c Release --no-build --verbosity normal
+        dotnet dotnet test "${{env.PROJECT_PATH}}" -f net${{env.NET_VERSION}}.0-windows10.0.19041.0 -c Release --no-build --verbosity normal
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=Test Release Fail (net${{env.NET_VERSION}}.0-windows10.0.19041.0) !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
@@ -220,7 +228,7 @@ jobs:
       shell: pwsh
       if: ${{ env.UPLOAD_MODULE == 'Y' && github.ref == 'refs/heads/master' }}
       run: |
-        dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "upload" $env:DLL_ID "$env:DLL_PATH" "${{vars.NAMESPACE}}"
+        dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{env.UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "upload" ${{env.DLL_ID}} "${{env.DLL_PATH}}" "${{vars.NAMESPACE}}"
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=Upload Module Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
@@ -237,7 +245,7 @@ jobs:
       continue-on-error: true
       shell: pwsh
       if: ${{ always() && github.ref == 'refs/heads/master' }}
-      run: dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "notification" "$env:COMPLETED_MESSAGE" "$env:DLL_PATH" "${{vars.NAMESPACE}}"
+      run: dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{env.UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "notification" "${{env.COMPLETED_MESSAGE}}" "${{env.DLL_PATH}}" "${{vars.NAMESPACE}}"
 
 
   Deploy:
@@ -452,4 +460,4 @@ jobs:
     - name: Completed
       continue-on-error: true
       if: ${{ always() && github.ref == 'refs/heads/master' }}
-      run: dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "notification" "$env:COMPLETED_MESSAGE" "net${{env.NET_VERSION}}/bin/Release/net${{env.NET_VERSION}}.0/${{vars.NAMESPACE}}.dll" "${{vars.NAMESPACE}}"
+      run: dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{env.UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "notification" "${{env.COMPLETED_MESSAGE}}" "net${{env.NET_VERSION}}/bin/Release/net${{env.NET_VERSION}}.0/${{vars.NAMESPACE}}.dll" "${{vars.NAMESPACE}}"
