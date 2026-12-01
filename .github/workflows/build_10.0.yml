@@ -48,6 +48,12 @@
 #   SITE_APPPOOL
 #   UPLOAD_MODULE : N
 
+# 사용자 화면
+#   NAMESPACE
+#   DEPLOY_ZIP : MetaFrm.프로젝트.Uploader
+#                 (MetaFrmManagementUploader, MetaFrmBarcodeScannerUploader, MetaFrmAutoKingUploader
+#                 , MetaFrmMultiRemoteDesktopUploader, MetaFrmLoanUploader)
+
 name: build
 
 on:
@@ -57,7 +63,7 @@ on:
     branches: [ "master" ]
 env:
   COMPLETED_MESSAGE: "CI/CD Failed !!"
-  METAFRM_UPLOADMODULE: "temp/MetaFrameworkManagementSystemUploadModule" # + "${{env.NET_VERSION}}.0.zip"
+  METAFRM_UPLOADMODULE: "MetaFrameworkManagementSystemUploadModule" # + "${{env.NET_VERSION}}.0.zip"
   UPLOAD_MODULE: ${{ vars.UPLOAD_MODULE || 'Y' }}
   PUSH_NUGET: ${{ vars.PUSH_NUGET || 'Y' }}
 
@@ -120,8 +126,8 @@ jobs:
       if: runner.os == 'Windows'
       run: |
         "DLL_PATH=net${{env.NET_VERSION}}/bin/Release/net${{env.NET_VERSION}}.0${{ vars.DEPLOY_ZIP == '' && '-windows' || '' }}/${{vars.NAMESPACE}}.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-        powershell -Command "Invoke-WebRequest -Uri 'https://download.metafrm.net/github/MetaFrameworkManagementSystemUploadModule${{env.NET_VERSION}}.0.zip' -OutFile '$env:METAFRM_UPLOADMODULE{{env.NET_VERSION}}.0.zip'"
-        powershell -Command "Expand-Archive -Path '$env:METAFRM_UPLOADMODULE{{env.NET_VERSION}}.0.zip' -DestinationPath 'temp' -Force"
+        powershell -Command "Invoke-WebRequest -Uri 'https://download.metafrm.net/github/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip' -OutFile 'temp/${{env.METAFRM_UPLOADMODULE}}{{env.NET_VERSION}}.0.zip'"
+        powershell -Command "Expand-Archive -Path 'temp/${{env.METAFRM_UPLOADMODULE}}{{env.NET_VERSION}}.0.zip' -DestinationPath 'temp' -Force"
         dotnet workload install maui --ignore-failed-sources
 
     - name: Change DLL_PATH, Download Upload Module, Unzip (Non-Windows)
@@ -129,8 +135,8 @@ jobs:
       if: runner.os != 'Windows'
       run: |
         "DLL_PATH=net${{env.NET_VERSION}}/bin/Release/net${{env.NET_VERSION}}.0/${{vars.NAMESPACE}}.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-        wget -q "https://download.metafrm.net/github/MetaFrameworkManagementSystemUploadModule${{env.NET_VERSION}}.0.zip" -O "${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip"
-        unzip -q "${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip" -d temp
+        wget -q "https://download.metafrm.net/github/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip" -O "temp/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip"
+        unzip -q "temp/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip" -d temp
 
 
     - name: Restore dependencies
@@ -214,7 +220,7 @@ jobs:
       shell: pwsh
       if: ${{ env.UPLOAD_MODULE == 'Y' && github.ref == 'refs/heads/master' }}
       run: |
-        dotnet "${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "upload" $env:DLL_ID "$env:DLL_PATH" "${{vars.NAMESPACE}}"
+        dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "upload" $env:DLL_ID "$env:DLL_PATH" "${{vars.NAMESPACE}}"
         if ($LASTEXITCODE -ne 0) {
           "COMPLETED_MESSAGE=Upload Module Fail !!" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           exit 1
@@ -231,7 +237,7 @@ jobs:
       continue-on-error: true
       shell: pwsh
       if: ${{ always() && github.ref == 'refs/heads/master' }}
-      run: dotnet "${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "notification" "$env:COMPLETED_MESSAGE" "$env:DLL_PATH" "${{vars.NAMESPACE}}"
+      run: dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "notification" "$env:COMPLETED_MESSAGE" "$env:DLL_PATH" "${{vars.NAMESPACE}}"
 
 
   Deploy:
@@ -277,8 +283,8 @@ jobs:
     - name: mkdir temp, Download Upload Module, Unzip
       run: |
         mkdir -p temp
-        powershell -Command "Invoke-WebRequest -Uri 'https://download.metafrm.net/github/MetaFrameworkManagementSystemUploadModule${{env.NET_VERSION}}.0.zip' -OutFile '${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip'"
-        powershell -Command "Expand-Archive -Path '${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip' -DestinationPath 'temp' -Force"
+        powershell -Command "Invoke-WebRequest -Uri 'https://download.metafrm.net/github/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip' -OutFile 'temp/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip'"
+        powershell -Command "Expand-Archive -Path 'temp/${{env.METAFRM_UPLOADMODULE}}${{env.NET_VERSION}}.0.zip' -DestinationPath 'temp' -Force"
         "METAFRM_UPLOADMODULE_ZIP=${{vars.DEPLOY_ZIP}}${{env.NET_VERSION}}.0.zip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         # METAFRM_UPLOADMODULE_ZIP 은 DEPLOY_ZIP에 값이 있을때만 필요합니다.
 
@@ -446,4 +452,4 @@ jobs:
     - name: Completed
       continue-on-error: true
       if: ${{ always() && github.ref == 'refs/heads/master' }}
-      run: dotnet "${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "notification" "$env:COMPLETED_MESSAGE" "net${{env.NET_VERSION}}/bin/Release/net${{env.NET_VERSION}}.0/${{vars.NAMESPACE}}.dll" "${{vars.NAMESPACE}}"
+      run: dotnet "temp/${{env.METAFRM_UPLOADMODULE}}.dll" "${{secrets.METAFRM_UPLOADMODULE_ACCESSKEY}}" "${{github.event.pusher.email}}^${{secrets.PASSWORD}}" "notification" "$env:COMPLETED_MESSAGE" "net${{env.NET_VERSION}}/bin/Release/net${{env.NET_VERSION}}.0/${{vars.NAMESPACE}}.dll" "${{vars.NAMESPACE}}"
