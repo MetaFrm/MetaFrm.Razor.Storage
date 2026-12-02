@@ -1,19 +1,32 @@
 # PUSH_NUGET : (Y/N) 필요에 따라 수동으로 제어할 수 있습니다.
 # UPLOAD_MODULE : (Y/N) 필요에 따라 수동으로 제어할 수 있습니다.
 
-# Module
+# Type1-a) Module
 #   NAMESPACE
 
-# Module runs-on 윈도우 os (MetaFrm.RemoteDesktop.Control)
+# Type1-b) Module runs-on 윈도우 os (MetaFrm.RemoteDesktop.Control)
 #   NAMESPACE
 #   RUNS_ON : windows-latest
 
-# Module runs-on 윈도우 os (MetaFrm.Maui.Essentials)
+# Type1-c) Module runs-on 윈도우 os (MetaFrm.Maui.Essentials)
 #   NAMESPACE
 #   RUNS_ON : windows-latest
 #   UPLOAD_MODULE : N (MetaFrm.Maui.Essentials는 업로드를 수동으로 함)
 
-# IIS 배포
+# Type2) MAIU App
+#   MAUI_ANDROID : Y
+#   MAUI_WINDOWS : Y/N
+#   NAMESPACE
+#   PUSH_NUGET : N
+#   RUNS_ON : windows-latest
+#   UPLOAD_MODULE : N
+
+# Type3) 사용자 화면
+#   DEPLOY_ZIP : (MetaFrmManagementUploader, MetaFrmBarcodeScannerUploader, MetaFrmAutoKingUploader, MetaFrmMultiRemoteDesktopUploader, MetaFrmLoanUploader)
+#   NAMESPACE
+#   PUSH_NUGET : N
+
+# Type4) IIS 배포
 #   DEPLOY_NAME
 #   DEPLOY_PATH
 #   DEPLOY_RUNNER_LABEL
@@ -22,22 +35,7 @@
 #   SITE_APPPOOL
 #   UPLOAD_MODULE : N
 
-# IIS Zip 배포 (UploadModule, Uploader)
-#   DEPLOY_RUNNER_LABEL
-#   DEPLOY_ZIP : (MetaFrmManagementUploader, MetaFrmBarcodeScannerUploader, MetaFrmAutoKingUploader, MetaFrmMultiRemoteDesktopUploader, MetaFrmLoanUploader)
-#   NAMESPACE
-#   PUSH_NUGET : N
-#   UPLOAD_MODULE : N
-
-# MAIU App
-#   MAUI_ANDROID : Y
-#   MAUI_WINDOWS : Y/N
-#   NAMESPACE
-#   PUSH_NUGET : N
-#   RUNS_ON : windows-latest
-#   UPLOAD_MODULE : N
-
-# ClickOnce
+# Type5) ClickOnce
 #   ASSEMBLY_NAME
 #   DEPLOY_NAME
 #   DEPLOY_PATH
@@ -50,10 +48,12 @@
 #   SITE_APPPOOL
 #   UPLOAD_MODULE : N
 
-# 사용자 화면
+# Type6) IIS Zip 배포 (UploadModule, Uploader)
+#   DEPLOY_RUNNER_LABEL
 #   DEPLOY_ZIP : (MetaFrmManagementUploader, MetaFrmBarcodeScannerUploader, MetaFrmAutoKingUploader, MetaFrmMultiRemoteDesktopUploader, MetaFrmLoanUploader)
 #   NAMESPACE
 #   PUSH_NUGET : N
+#   UPLOAD_MODULE : N
 
 name: build
 
@@ -73,6 +73,7 @@ env:
 jobs:
   build:
     # vars.RUNS_ON 지정이 없다면 ubuntu-latest에서 빌드합니다. (windows-latest, ubuntu-latest, macos-latest)
+    # Type1-b, Type1-c, Type2, Type5는 vars.RUNS_ON에 windows-latest를 지정해야 합니다.
     runs-on: ${{ vars.RUNS_ON || 'ubuntu-latest' }}
 
     # Nuget 로그인의 NUGET_API_KEY를 읽고 쓰기 위한 권한을 부여합니다.
@@ -106,6 +107,7 @@ jobs:
         dotnet-version: "${{env.NET_VERSION}}.0.x"
 
     # 사용자 화면인 경우에(env.DLL_ID에 값이 있음) METAFRM_UPLOADMODULE을 vars.DEPLOY_ZIP에서 가져오고 UPLOADMODULE_ACCESSKEY값을 개발 프로젝트의 METAFRM_UPLOADER_KEY로 설정합니다.
+    # Type3 사용자 화면은 vars.DEPLOY_ZIP에 업로더를 지정하고 METAFRM_UPLOADER_KEY를 secrets에 설정해야 합니다.
     - name: Change METAFRM_UPLOADMODULE
       shell: pwsh
       if: ${{ env.DLL_ID != '' }}
@@ -135,6 +137,7 @@ jobs:
 
 
     # DLL_PATH 지정, Upload Module 다운로드, Upload Module 압축 해제, MAUI Workload 설치 (Windows)
+    # Type1-b, Type1-c, Type2, Type5는 windows-latest
     - name: DLL_PATH, Download Upload Module, Unzip, Install MAUI Workload (Windows)
       shell: pwsh
       if: runner.os == 'Windows'
@@ -165,6 +168,7 @@ jobs:
           exit 1
         }
     # .NET 프로젝트를 Release 모드로 빌드하고 테스트를 실행합니다. MAUI_ANDROID, MAUI_WINDOWS 환경 변수가 설정되어 있지 않으면 일반 .NET 프로젝트를 빌드하고 테스트합니다.
+    # Type1-a, Type1-b, Type1-c, Type3, Type4, Type5, Type6 일 경우에 MAUI_ANDROID, MAUI_WINDOWS 환경 변수가 설정되어 있지 않아서 일반 .NET 프로젝트를 빌드하고 테스트합니다.
     - name: Build Release, Test
       shell: pwsh
       if: ${{ vars.MAUI_ANDROID == '' && vars.MAUI_WINDOWS == '' }}
@@ -180,6 +184,7 @@ jobs:
           exit 1
         }
     # .NET MAUI Android 프로젝트를 Release 모드로 빌드하고 테스트를 실행합니다.
+    # Type2 일 경우에 MAUI_ANDROID 환경 변수가 설정되어 있어서 .NET MAUI Android 프로젝트를 빌드하고 테스트합니다.
     - name: Build Release android, Test android
       shell: pwsh
       if: ${{ vars.MAUI_ANDROID == 'Y' }}
@@ -195,6 +200,7 @@ jobs:
           exit 1
         }
     # .NET MAUI Windows 프로젝트를 Release 모드로 빌드하고 테스트를 실행합니다.
+    # Type2 일 경우에 MAUI_WINDOWS 환경 변수가 설정되어 있어서 .NET MAUI Windows 프로젝트를 빌드하고 테스트합니다.
     - name: Build Release windows, Test windows
       shell: pwsh
       if: ${{ vars.MAUI_WINDOWS == 'Y' }}
@@ -236,6 +242,7 @@ jobs:
 
 
     # 모듈을 업로드합니다.
+    # Type1-a, Type1-b, Type3 일 경우에 UPLOAD_MODULE 환경 변수가 Y로 설정되어 있어서 모듈을 업로드합니다.
     - name: Upload Module
       shell: pwsh
       if: ${{ env.UPLOAD_MODULE == 'Y' && github.ref == 'refs/heads/master' }}
@@ -264,6 +271,7 @@ jobs:
   # Actions Runners를 실행 합니다.
   # vars.DEPLOY_RUNNER_LABEL값이 있으면 해당 라벨의 Runner에서 배포 작업을 수행합니다.
   # (배포 작업은 빌드 작업이 성공해야 실행됩니다.)
+  # Type4, Type5, Type6 일 경우에 vars.DEPLOY_RUNNER_LABEL값이 있어서 해당 라벨의 Runner에서 배포 작업을 수행합니다.
   Deploy:
     name: ${{vars.DEPLOY_RUNNER_LABEL}}
     needs: [build]
@@ -336,6 +344,7 @@ jobs:
         }
 
     # IIS 배포를 위해 기존 배포 파일을 백업합니다. (DEPLOY_ZIP이 없을 때만 실행)
+    # Type4, Type5 일 경우에 vars.DEPLOY_ZIP값이 없어서 IIS 배포를 위해 기존 배포 파일을 백업합니다.
     - name: Backup
       if: vars.DEPLOY_ZIP == ''
       run: |
@@ -345,6 +354,7 @@ jobs:
           exit 1
         }
     # DEPLOY_ZIP이 없으면 배포를 위해 publish 빌드 합니다.
+    # Type4, Type5 일 경우에 vars.DEPLOY_ZIP값이 없어서 IIS 배포를 위해 publish 빌드 합니다.
     - name: Publish
       if: vars.DEPLOY_ZIP == '' && vars.MSBUILD_PATH == '' && vars.PUBLISH_PATH == ''
       run: |
@@ -354,6 +364,7 @@ jobs:
           exit 1
         }
     # DEPLOY_ZIP이 없으면 ClickOnce 배포(윈도우, Arm)를 위해 publish 빌드 합니다.
+    # Type5 일 경우에 vars.DEPLOY_ZIP값이 없고 vars.MSBUILD_PATH와 vars.PUBLISH_PATH값이 있어서 ClickOnce 배포(윈도우, Arm)를 위해 publish 빌드 합니다.
     - name: Publish ClickOnce
       if: vars.DEPLOY_ZIP == '' && vars.MSBUILD_PATH != '' && vars.PUBLISH_PATH != ''
       run: |
@@ -370,6 +381,7 @@ jobs:
           exit 1
         }
     # IIS 배포를 위해 기존 IIS 사이트와 앱풀을 중지하고 1초간 대기합니다. (DEPLOY_ZIP이 없을 때만 실행)
+    # Type4, Type5 일 경우에 vars.DEPLOY_ZIP값이 없어서 IIS 배포를 위해 기존 IIS 사이트와 앱풀을 중지하고 1초간 대기합니다.
     - name: IIS stop, Sleep for 1 seconds
       if: vars.DEPLOY_ZIP == ''
       run: |
@@ -391,6 +403,7 @@ jobs:
         }
         Start-Sleep -Seconds 1
     # IIS 배포를 위해 publish 빌드한 파일을 지정된 경로로 복사합니다. (DEPLOY_ZIP이 없고 MSBUILD_PATH와 PUBLISH_PATH가 없는 경우에만 실행)
+    # Type4, Type5 일 경우에 vars.DEPLOY_ZIP값이 없고 vars.MSBUILD_PATH와 vars.PUBLISH_PATH값이 없어서 IIS 배포를 위해 publish 빌드한 파일을 지정된 경로로 복사합니다.
     - name: Deploy to IIS
       if: vars.DEPLOY_ZIP == '' && vars.MSBUILD_PATH == '' && vars.PUBLISH_PATH == ''
       run: |
@@ -400,6 +413,7 @@ jobs:
           exit 1
         }
     # IIS ClickOnce 배포를 위해 publish 빌드(윈도우, Arm)한 파일을 지정된 경로로 복사합니다. (DEPLOY_ZIP이 없고 MSBUILD_PATH와 PUBLISH_PATH가 있는 경우에만 실행)
+    # Type5 일 경우에 vars.DEPLOY_ZIP값이 없고 vars.MSBUILD_PATH와 vars.PUBLISH_PATH값이 있어서 IIS ClickOnce 배포를 위해 publish 빌드(윈도우, Arm)한 파일을 지정된 경로로 복사합니다.
     - name: Deploy to IIS ClickOnce
       if: vars.DEPLOY_ZIP == '' && vars.MSBUILD_PATH != '' && vars.PUBLISH_PATH != ''
       run: |
@@ -422,6 +436,7 @@ jobs:
           exit 1
         }
     # 중지된 IIS 사이트와 앱풀을 시작합니다. (DEPLOY_ZIP이 없을 때만 실행)
+    # Type4, Type5 일 경우에 vars.DEPLOY_ZIP값이 없어서 중지된 IIS 사이트와 앱풀을 시작합니다.
     - name: IIS start
       if: vars.DEPLOY_ZIP == ''
       run: |
@@ -444,6 +459,7 @@ jobs:
 
 
     # DEPLOY_ZIP이 있으면 빌드한 Upload Module을 zip으로 압축하고 지정된 경로로 복사합니다.
+    # Type6 일 경우에 vars.DEPLOY_ZIP값이 있어서 빌드한 Upload Module을 zip으로 압축하고 지정된 경로로 복사합니다.
     - name: Zip, Copy
       if: vars.DEPLOY_ZIP != ''
       run: |
