@@ -1,0 +1,75 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>MetaFrm.Razor.Storage</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>MetaFrm.Razor.Storage</AssemblyName>
+    <GenerateDocumentationFile>True</GenerateDocumentationFile>
+    <GeneratePackageOnBuild>False</GeneratePackageOnBuild>
+    <PackageId>MetaFrm.Razor.Storage.net11.0</PackageId>
+    <Version>11.0.0.0</Version>
+    <Authors>dsun</Authors>
+    <Company>Meta Framework</Company>
+    <Copyright>Copyright 2027. dsun all rights reserved.</Copyright>
+    <PackageProjectUrl>https://github.com/MetaFrm/MetaFrm.Razor.Storage</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/MetaFrm/MetaFrm.Razor.Storage</RepositoryUrl>
+    <PackageTags>meta;framework;dotnet;maui;</PackageTags>
+    <SourceRevisionId>build$([System.DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ss:fffZ"))</SourceRevisionId>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <Title>Meta Framework Razor Storage(LocalStorage, SessionStorage)</Title>
+    <Product>Meta Framework Razor Storage(LocalStorage, SessionStorage)</Product>
+    <Description>Meta Framework
+(Multi platform &amp; Meta management)</Description>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>readme.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Session\IStorageProvider.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\BrowserStorageDisabledException.cs" Link="BrowserStorageDisabledException.cs" />
+    <Compile Include="..\src\ChangedEventArgs.cs" Link="ChangedEventArgs.cs" />
+    <Compile Include="..\src\ChangingEventArgs.cs" Link="ChangingEventArgs.cs" />
+    <Compile Include="..\src\IJsonSerializer.cs" Link="IJsonSerializer.cs" />
+    <Compile Include="..\src\ISessionStorageService.cs" Link="ISessionStorageService.cs" />
+    <Compile Include="..\src\IStorageProvider.cs" Link="IStorageProvider.cs" />
+    <Compile Include="..\src\ISyncStorageService.cs" Link="ISyncStorageService.cs" />
+    <Compile Include="..\src\Local\BrowserStorageProvider.cs" Link="Local\BrowserStorageProvider.cs" />
+    <Compile Include="..\src\Local\BrowserStorageProviderBase.cs" Link="Local\BrowserStorageProviderBase.cs" />
+    <Compile Include="..\src\Local\BrowserStreamingStorageProvider.cs" Link="Local\BrowserStreamingStorageProvider.cs" />
+    <Compile Include="..\src\Local\ILocalStorageProvider.cs" Link="Local\ILocalStorageProvider.cs" />
+    <Compile Include="..\src\Local\ILocalStorageService.cs" Link="Local\ILocalStorageService.cs" />
+    <Compile Include="..\src\Local\ISyncLocalStorageService.cs" Link="Local\ISyncLocalStorageService.cs" />
+    <Compile Include="..\src\Local\LocalStorageService.cs" Link="Local\LocalStorageService.cs" />
+    <Compile Include="..\src\Local\ServiceCollectionLocalExtensions.cs" Link="Local\ServiceCollectionLocalExtensions.cs" />
+    <Compile Include="..\src\ServiceCollectionExtensions.cs" Link="ServiceCollectionExtensions.cs" />
+    <Compile Include="..\src\Session\BrowserStorageProvider.cs" Link="Session\BrowserStorageProvider.cs" />
+    <Compile Include="..\src\Session\ISessionStorageProvider.cs" Link="Session\ISessionStorageProvider.cs" />
+    <Compile Include="..\src\Session\ISessionStorageService.cs" Link="Session\ISessionStorageService.cs" />
+    <Compile Include="..\src\Session\ISyncSessionStorageService.cs" Link="Session\ISyncSessionStorageService.cs" />
+    <Compile Include="..\src\Session\ServiceCollectionSessionExtensions.cs" Link="Session\ServiceCollectionSessionExtensions.cs" />
+    <Compile Include="..\src\Session\SessionStorageService.cs" Link="Session\SessionStorageService.cs" />
+    <Compile Include="..\src\StorageOptions.cs" Link="StorageOptions.cs" />
+    <Compile Include="..\src\SystemTextJsonSerializer.cs" Link="SystemTextJsonSerializer.cs" />
+    <Compile Include="..\src\TimespanJsonConverter.cs" Link="TimespanJsonConverter.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\readme.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="icon.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="icon.png">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+  </ItemGroup>
+</Project>
